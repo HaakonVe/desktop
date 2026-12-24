@@ -155,6 +155,10 @@ class ZenStartup {
   }
 
   closeWatermark() {
+    // Setting up the sidebar clears its inline style, and with that the opacity
+    // from openWatermark(). Set it again, or everything in the sidebar gets
+    // restyled as visible and then as transparent before the fade starts.
+    this.openWatermark();
     document.documentElement.removeAttribute("zen-before-loaded");
     if (this.#shouldUseWatermark) {
       let elementsToIgnore = this.#watermarkIgnoreElements
