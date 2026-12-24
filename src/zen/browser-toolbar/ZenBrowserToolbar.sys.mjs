@@ -627,12 +627,15 @@ export class ZenBrowserToolbar extends ZenUIComponent {
     address
       .querySelector(".zen-browser-toolbar-address-path")
       .setAttribute("value", path);
+    // Asking an unloaded tab for its history would create its browser.
+    const tab = this.window.gBrowser.getTabForBrowser(browser);
+    const unloaded = !!tab && !tab.linkedPanel;
     toolbar
       .querySelector(".zen-browser-toolbar-back")
-      .toggleAttribute("disabled", !browser.canGoBack);
+      .toggleAttribute("disabled", unloaded || !browser.canGoBack);
     toolbar
       .querySelector(".zen-browser-toolbar-forward")
-      .toggleAttribute("disabled", !browser.canGoForward);
+      .toggleAttribute("disabled", unloaded || !browser.canGoForward);
   }
 
   #addressParts(exposable, spec) {
