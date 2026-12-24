@@ -2067,7 +2067,7 @@ class nsZenWorkspaces {
 
   finishSwitchAnimations() {
     this.#currentSpaceSwitchContext.animations.forEach(animation => {
-      animation.complete();
+      animation.finish();
     });
   }
 
@@ -2402,7 +2402,23 @@ class nsZenWorkspaces {
     }
   }
 
-  #crossfadeBackgrounds(duration) {
+  /**
+   * The spring that a space switch moves with, for Element.animate. Motion only
+   * animates HTML and SVG elements off the main thread, and spaces are XUL.
+   *
+   * @param {number} duration - In seconds
+   * @returns {KeyframeAnimationOptions}
+   */
+  #switchAnimationOptions(duration) {
+    const { ease, duration: ms } = gZenUIManager.motion.spring.applyToOptions({
+      bounce: 0,
+      duration: duration * 1000,
+    });
+    const steps = Array.from({ length: 33 }, (_, i) => ease(i / 32));
+    return { duration: ms, easing: `linear(${steps.join(", ")})` };
+  }
+
+  #crossfadeBackgrounds(options) {
     const elements = [
       lazy.browserBackgroundElement,
       lazy.toolbarBackgroundElement,
@@ -2411,13 +2427,6 @@ class nsZenWorkspaces {
       elements[0].style.getPropertyValue("--zen-background-opacity")
     );
     const from = shown >= 1 || !shown ? 0 : 1 - shown;
-    // Same curve as the springs the tabs slide with.
-    const { ease, duration: ms } = gZenUIManager.motion.spring.applyToOptions({
-      bounce: 0,
-      duration: duration * 1000,
-    });
-    const steps = Array.from({ length: 33 }, (_, i) => ease(i / 32));
-    const options = { duration: ms, easing: `linear(${steps.join(", ")})` };
     const grainNew =
       "var(--zen-grainy-background-opacity, 0) * var(--zen-grain-alpha)";
     const grainOld =
@@ -2439,14 +2448,7 @@ class nsZenWorkspaces {
       ]);
       fade(grain, "::before", [`calc(${grainOld} * ${1 - from})`, 0]);
     }
-    return {
-      complete: () => fades.forEach(animation => animation.finish()),
-      then: (resolve, reject) =>
-        Promise.all(fades.map(animation => animation.finished)).then(
-          resolve,
-          reject
-        ),
-    };
+    return fades;
   }
 
   /* eslint-disable complexity */
@@ -2468,7 +2470,15 @@ class nsZenWorkspaces {
       Services.prefs.getIntPref("zen.workspaces.switch-animation-duration") /
       1000;
     this._animatingChange = true;
+    const animationOptions =
+      shouldAnimate && this.#switchAnimationOptions(kGlobalAnimationDuration);
     const animations = [];
+    const slide = (element, from, to) => {
+      element.style.transform = to;
+      animations.push(
+        element.animate({ transform: [from, to] }, animationOptions)
+      );
+    };
     const workspaces = this.getWorkspaces();
     const spaceLen = workspaces.length;
     const newWorkspaceIndex = workspaces.findIndex(
@@ -2504,7 +2514,7 @@ class nsZenWorkspaces {
     }
     this.#setAnimatingBackground(true);
     if (shouldAnimate && previousWorkspace) {
-      animations.push(this.#crossfadeBackgrounds(kGlobalAnimationDuration));
+      animations.push(...this.#crossfadeBackgrounds(animationOptions));
     }
     for (const element of document.querySelectorAll("zen-workspace")) {
       if (element.classList.contains("zen-essentials-container")) {
@@ -2536,25 +2546,7 @@ class nsZenWorkspaces {
         if (!willBeVisible) {
           element.style.transform = newTransform;
         } else {
-          const existingPaddingTop = element.style.paddingTop;
-          animations.push(
-            gZenUIManager.motion.animate(
-              element,
-              {
-                transform: existingTransform
-                  ? [existingTransform, newTransform]
-                  : newTransform,
-                paddingTop: existingTransform
-                  ? [existingPaddingTop, existingPaddingTop]
-                  : existingPaddingTop,
-              },
-              {
-                type: "spring",
-                bounce: 0,
-                duration: kGlobalAnimationDuration,
-              }
-            )
-          );
+          slide(element, existingTransform || "none", newTransform);
         }
       }
       element.active = offset === 0;
@@ -2602,20 +2594,7 @@ class nsZenWorkspaces {
         const newTransform = `translateX(${newOffset}%)`;
         let existingTransform = `translateX(${existingOffset}%)`;
         if (shouldAnimate) {
-          container.style.transform = existingTransform;
-          animations.push(
-            gZenUIManager.motion.animate(
-              container,
-              {
-                transform: [existingTransform, newTransform],
-              },
-              {
-                type: "spring",
-                bounce: 0,
-                duration: kGlobalAnimationDuration,
-              }
-            )
-          );
+          slide(container, existingTransform, newTransform);
         }
       }
     }
@@ -2630,9 +2609,10 @@ class nsZenWorkspaces {
     // See issue https://github.com/zen-browser/desktop/issues/9334, we need to add
     // some sort of timeout to the animation promise, just in case it gets stuck.
     // We are doing a race between the timeout and the animations finishing.
-    await Promise.race([Promise.all(animations), promiseTimeout]).catch(
-      console.error
-    );
+    await Promise.race([
+      Promise.all(animations.map(animation => animation.finished)),
+      promiseTimeout,
+    ]).catch(console.error);
     this.#currentSpaceSwitchContext.animations = [];
     this.#setAnimatingBackground(false);
     if (shouldAnimate) {
