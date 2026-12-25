@@ -1,8 +1,17 @@
 diff --git a/tools/update-packaging/make_full_update.sh b/tools/update-packaging/make_full_update.sh
-index 1d28d683eed9dff0cf047fec8da957f92dab8043..42568b78a510b7ea253e85ec098a653a14f6e45e 100755
+index 1d28d683eed9dff0cf047fec8da957f92dab8043..3a4a224fc291bf6a2c1ddd8c461620f2fd512b02 100755
 --- a/tools/update-packaging/make_full_update.sh
 +++ b/tools/update-packaging/make_full_update.sh
-@@ -46,7 +46,7 @@ mar_command="$MAR -V ${MOZ_PRODUCT_VERSION:?} -H ${MAR_CHANNEL_ID:?}"
+@@ -42,11 +42,16 @@ fi
+ 
+ # -----------------------------------------------------------------------------
+ 
++# Compress x86-64 programs better, like Mozilla does for its releases.
++if [ "$SURFER_COMPAT" = "x86_64" ]; then
++  BCJ_OPTIONS="--x86"
++fi
++
+ mar_command="$MAR -V ${MOZ_PRODUCT_VERSION:?} -H ${MAR_CHANNEL_ID:?}"
  
  archive="$1"
  targetdir="$2"
@@ -11,3 +20,14 @@ index 1d28d683eed9dff0cf047fec8da957f92dab8043..42568b78a510b7ea253e85ec098a653a
  
  if [ -z "$appname" ]; then
    print_usage
+@@ -104,7 +109,9 @@ for ((i=0; $i<$num_files; i=$i+1)); do
+ 
+   dir=$(dirname "$f")
+   mkdir -p "$workdir/$dir"
+-  $XZ $XZ_OPT --compress $BCJ_OPTIONS --lzma2 --format=xz --check=crc64 --force --stdout "$targetdir/$f" > "$workdir/$f"
++  # Without a preset here, --lzma2 ignores the one in XZ_OPT. The updater can
++  # unpack dictionaries of up to 64 MiB, which is what preset 9 uses.
++  $XZ $XZ_OPT --compress $BCJ_OPTIONS --lzma2=preset=9e --format=xz --check=crc64 --force --stdout "$targetdir/$f" > "$workdir/$f"
+   copy_perm "$targetdir/$f" "$workdir/$f"
+ 
+   targetfiles="$targetfiles \"$f\""
