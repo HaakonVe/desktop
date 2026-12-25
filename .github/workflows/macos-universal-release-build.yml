@@ -249,7 +249,7 @@ jobs:
       - name: Sign .dmg
         run: |
           set -ex
-          hdiutil convert zen-macOS-universal-temp.dmg -format UDZO -imagekey zlib-level=9 -o zen.macos-universal.dmg
+          hdiutil convert zen-macOS-universal-temp.dmg -format ULMO -o zen.macos-universal.dmg
           codesign -s "${{ secrets.macOS_AppleDeveloperId }}" zen.macos-universal.dmg
           xcrun notarytool submit "zen.macos-universal.dmg" \
             --apple-id "${{ secrets.macOS_AppleAccountId }}" \
