@@ -503,6 +503,7 @@ export class ZenMediaController extends ZenUIComponent {
 
     this.window.addEventListener("TabClose", onTabDiscardedOrClosed);
     this.window.addEventListener("TabBrowserDiscarded", onTabDiscardedOrClosed);
+    this.addEventListener("EndSwapDocShells", { capture: true });
 
     this.window.addEventListener("TabAttrModified", event => {
       if (!event.detail.changed.includes("soundplaying")) {
@@ -637,9 +638,31 @@ export class ZenMediaController extends ZenUIComponent {
     }
 
     for (const card of Array.from(this.#cards.values())) {
+      if (card.isSharing && event.detail?.adoptedBy) {
+        continue;
+      }
       if (card.browser.browserId === linkedBrowser.browserId) {
         card.destroy();
       }
+    }
+  }
+
+  async on_EndSwapDocShells({ detail: browser }) {
+    const key = `sharing-${browser.browserId}`;
+    const card = this.#cards.get(key);
+    if (!card) {
+      return;
+    }
+    const muted = ["mic-muted", "camera-muted"].filter(name =>
+      card.element.hasAttribute(name)
+    );
+    card.destroy();
+
+    const { documentGlobal: win } = browser;
+    await win.delayedStartupPromise;
+    const { element } = win.gZenMediaController.#addCard(key, browser);
+    for (const name of muted) {
+      element.setAttribute(name, "true");
     }
   }
 
