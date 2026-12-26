@@ -1895,6 +1895,21 @@ class nsZenWorkspaces {
     this.moveTabToWorkspace(aTab, space);
   }
 
+  /**
+   * Moves a closed tab to the active space if this window doesn't have the
+   * space it was closed in.
+   *
+   * @param {object} aTabData - Session store data of the tab to reopen
+   */
+  ensureClosedTabHasSpace(aTabData) {
+    if (
+      aTabData.zenWorkspace &&
+      !this.getWorkspaceFromId(aTabData.zenWorkspace)
+    ) {
+      aTabData.zenWorkspace = this.activeWorkspace;
+    }
+  }
+
   /** Tabs taken in from another window before this one had its spaces. */
   #adoptedBeforeSpaces = [];
 

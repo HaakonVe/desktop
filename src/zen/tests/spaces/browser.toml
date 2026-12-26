@@ -49,6 +49,8 @@ support-files = [
 
 ["browser_private_mode_startup.js"]
 
+["browser_reopen_tab_deleted_space.js"]
+
 ["browser_select_tab_switches_space.js"]
 
 ["browser_space_lock.js"]
