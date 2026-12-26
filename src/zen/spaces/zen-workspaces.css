@@ -436,8 +436,6 @@ zen-workspace {
     max-height: 100%;
     overflow: hidden;
     position: relative;
-    /* Every tab inherits this and scrollbar-color, so setting them only while
-     * overflowing would restyle the whole space each time that changes. */
     --zen-scrollbar-overflow-background: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.08));
 
     &::part(scrollbutton-up),
@@ -460,7 +458,6 @@ zen-workspace {
       scrollbar-width: none;
     }
 
-    /* Always generated: adding or removing them rebuilds the frames of every tab. */
     &::before,
     &::after {
       content: '';
