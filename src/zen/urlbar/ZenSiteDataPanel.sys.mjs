@@ -535,7 +535,7 @@ export class nsZenSiteDataPanel {
       }
     });
 
-    this._sharingState = gBrowser.selectedTab._sharingState;
+    this._sharingState = gBrowser.selectedBrowser._sharingState;
 
     if (this._sharingState?.geo) {
       let geoPermission = permissions.find(perm => perm.id === "geo");
@@ -672,7 +672,7 @@ export class nsZenSiteDataPanel {
     const idNoSuffix = permission.id;
     container.classList.add(
       "permission-popup-permission-item",
-      `permission-popup-permission-item-${idNoSuffix}`
+      `permission-popup-permission-item-${id}`
     );
     container.setAttribute("align", "center");
     container.setAttribute("role", "group");
@@ -799,6 +799,39 @@ export class nsZenSiteDataPanel {
     }
   }
 
+  #stopSharing(id, clickedRow) {
+    const { SitePermissions, gBrowser, webrtcUI } = this.window;
+    const browser = gBrowser.selectedBrowser;
+    const types = id == "screen" ? [id] : ["camera", "microphone"];
+    const blocked = SitePermissions.getAllForBrowser(browser).filter(
+      perm =>
+        perm.state === SitePermissions.BLOCK &&
+        types.includes(perm.id.split(SitePermissions.PERM_KEY_DELIMITER)[0])
+    );
+
+    webrtcUI.clearPermissionsAndStopSharing([id], browser);
+    for (const perm of blocked) {
+      SitePermissions.setForPrincipal(
+        browser.contentPrincipal,
+        perm.id,
+        perm.state,
+        perm.scope,
+        browser
+      );
+    }
+
+    for (const type of types) {
+      const rows = this.document.querySelectorAll(
+        `#zen-site-data-settings-list .permission-popup-permission-item-${type}[state="allow"]`
+      );
+      for (const row of rows) {
+        if (row !== clickedRow) {
+          row.remove();
+        }
+      }
+    }
+  }
+
   #onPermissionClick(label) {
     const { SitePermissions, gBrowser } = this.window;
     const permission = label._permission;
@@ -829,6 +862,12 @@ export class nsZenSiteDataPanel {
         newState === SitePermissions.ALLOW
       );
     } else {
+      const [id] = permission.id.split(SitePermissions.PERM_KEY_DELIMITER);
+      const { webRTC } = gBrowser.selectedBrowser._sharingState ?? {};
+      if (newState === SitePermissions.BLOCK && webRTC?.[id]) {
+        this.#stopSharing(id, label.parentNode);
+        permission.id = id;
+      }
       SitePermissions.setForPrincipal(
         gBrowser.contentPrincipal,
         permission.id,
