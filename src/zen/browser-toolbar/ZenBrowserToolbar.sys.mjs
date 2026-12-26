@@ -627,7 +627,6 @@ export class ZenBrowserToolbar extends ZenUIComponent {
     address
       .querySelector(".zen-browser-toolbar-address-path")
       .setAttribute("value", path);
-    // Asking an unloaded tab for its history would create its browser.
     const tab = this.window.gBrowser.getTabForBrowser(browser);
     const unloaded = !!tab && !tab.linkedPanel;
     toolbar

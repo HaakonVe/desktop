@@ -141,7 +141,6 @@ add_task(async function test_unloaded_tabs_stay_unloaded() {
   });
   ok(!tab.linkedPanel, "The tab starts out unloaded");
 
-  // This updates every tab, the same way a new window does when it opens.
   await SpecialPowers.pushPrefEnv({
     set: [["zen.browser-toolbar.enabled", false]],
   });
