@@ -65,7 +65,7 @@ add_task(async function test_about_window_opens_once() {
     "zen-about-firefox-version"
   );
   ok(
-    firefoxVersion.textContent.includes(AppConstants.ZEN_FIREFOX_VERSION),
+    firefoxVersion.textContent.includes(Services.appinfo.platformVersion),
     `Firefox label "${firefoxVersion.textContent}" names the engine version`
   );
 

@@ -77,7 +77,7 @@ class nsZenAboutDialog {
   #initVersion() {
     const args = {
       version: lazy.AppConstants.MOZ_APP_VERSION_DISPLAY,
-      firefoxVersion: lazy.AppConstants.ZEN_FIREFOX_VERSION,
+      firefoxVersion: Services.appinfo.platformVersion,
       arch: this.#arch,
     };
     let versionId = "zen-about-version";
@@ -115,7 +115,7 @@ class nsZenAboutDialog {
   get buildInfo() {
     return [
       `${Services.appinfo.name} ${lazy.AppConstants.MOZ_APP_VERSION_DISPLAY} (${this.#arch})`,
-      `Firefox ${lazy.AppConstants.ZEN_FIREFOX_VERSION}`,
+      `Firefox ${Services.appinfo.platformVersion}`,
       `Build ID ${Services.appinfo.appBuildID}`,
       `${Services.sysinfo.getProperty("name")} ${Services.sysinfo.getProperty("version")}`,
     ].join("\n");

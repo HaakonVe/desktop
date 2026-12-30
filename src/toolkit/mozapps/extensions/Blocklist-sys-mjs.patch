@@ -1,5 +1,5 @@
 diff --git a/toolkit/mozapps/extensions/Blocklist.sys.mjs b/toolkit/mozapps/extensions/Blocklist.sys.mjs
-index 4e1e0aac91612c846bb664efe3dbb50ecf63597d..93eb9a05520198eb3f9af35aa58d789719169434 100644
+index a8dec87ba6edd91674a24bedd8fc04f3eea783d8..22e0e7ae78c4ca4e6ac3a59291cf1fd8e0a537c6 100644
 --- a/toolkit/mozapps/extensions/Blocklist.sys.mjs
 +++ b/toolkit/mozapps/extensions/Blocklist.sys.mjs
 @@ -411,7 +411,7 @@ class TargetAppFilter {
@@ -7,7 +7,7 @@ index 4e1e0aac91612c846bb664efe3dbb50ecf63597d..93eb9a05520198eb3f9af35aa58d7897
        const { maxVersion = "*" } = versionRange;
        const matchesRange =
 -        Services.vc.compare(lazy.gApp.version, maxVersion) <= 0;
-+        Services.vc.compare(AppConstants.ZEN_FIREFOX_VERSION, maxVersion) <= 0;
++        Services.vc.compare(lazy.gApp.platformVersion, maxVersion) <= 0;
        return matchesRange ? entry : null;
      }
  
@@ -16,7 +16,7 @@ index 4e1e0aac91612c846bb664efe3dbb50ecf63597d..93eb9a05520198eb3f9af35aa58d7897
          if (
            guid == lazy.gAppID &&
 -          Services.vc.compare(lazy.gApp.version, maxVersion) <= 0
-+          Services.vc.compare(AppConstants.ZEN_FIREFOX_VERSION, maxVersion) <= 0
++          Services.vc.compare(lazy.gApp.platformVersion, maxVersion) <= 0
          ) {
            return entry;
          }
