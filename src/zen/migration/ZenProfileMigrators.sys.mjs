@@ -102,7 +102,7 @@ export class ArcProfileMigrator extends withAllProfiles(
       return null;
     }
     const plan = lazy.ZenMigrationUtils.filterArcPlan(
-      lazy.ZenMigrationUtils.parseArcSidebar(
+      await lazy.ZenMigrationUtils.parseArcSidebar(
         await IOUtils.readJSON(sidebarPath)
       ),
       aProfile?.id

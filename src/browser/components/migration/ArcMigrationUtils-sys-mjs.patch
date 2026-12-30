@@ -1,0 +1,32 @@
+diff --git a/browser/components/migration/ArcMigrationUtils.sys.mjs b/browser/components/migration/ArcMigrationUtils.sys.mjs
+index 3cf48d8bc3af2c965abb8ee29500d531cdd8681c..3624700d6fde42e2e1ef79845c502506f464fbbc 100644
+--- a/browser/components/migration/ArcMigrationUtils.sys.mjs
++++ b/browser/components/migration/ArcMigrationUtils.sys.mjs
+@@ -161,11 +161,7 @@ export class ArcMigrationUtilsClass {
+           if (data.tab) {
+             const url = this.normalizeArcUrl(data.tab.savedURL);
+             if (url) {
+-              result.push({
+-                type: "tab",
+-                url,
+-                title: asString(item.title) || asString(data.tab.savedTitle),
+-              });
++              result.push(this.parseArcTab(item, url));
+             }
+           } else if (data.list) {
+             const folderItems = convert(item.id, depth + 1, visited);
+@@ -214,6 +210,14 @@ export class ArcMigrationUtilsClass {
+     return plan;
+   }
+ 
++  parseArcTab(item, url) {
++    return {
++      type: "tab",
++      url,
++      title: asString(item.title) || asString(item.data.tab.savedTitle),
++    };
++  }
++
+   /**
+    * Builds the import plan entry for one Arc space. Override this to read
+    * more from the space, such as its icon or theme.

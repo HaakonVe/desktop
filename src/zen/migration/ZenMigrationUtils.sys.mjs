@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
+import { ArcMigrationUtilsClass } from "moz-src:///browser/components/migration/ArcMigrationUtils.sys.mjs";
 import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 
 const lazy = {};
@@ -34,8 +35,6 @@ XPCOMUtils.defineLazyPreferenceGetter(
   5
 );
 
-const kImportableSchemes = new Set(["http:", "https:", "file:", "ftp:"]);
-
 const kArcDefaultSpaceId = "thebrowser.company.defaultPersonalSpaceID";
 
 const kMaxTreeDepth = 32;
@@ -62,66 +61,6 @@ const kContainerColors = [
   "pink",
   "purple",
 ];
-
-/**
- * Arc stores Swift dictionaries as flat arrays alternating key and value, for
- * example `[id, item, id, item]` or `["pinned", containerId, "unpinned", id]`.
- *
- * @param {Array} list
- * @returns {Array<[*, *]>}
- */
-function pairs(list) {
-  const result = [];
-  if (!Array.isArray(list)) {
-    return result;
-  }
-  for (let i = 0; i + 1 < list.length; i += 2) {
-    result.push([list[i], list[i + 1]]);
-  }
-  return result;
-}
-
-/**
- * @param {string|URL} url
- * @returns {string|null} The normalized href, or null when the URL cannot be
- *   loaded as a pinned tab.
- */
-function normalizeUrl(url) {
-  if (URL.isInstance(url)) {
-    url = url.href;
-  }
-  if (typeof url !== "string") {
-    return null;
-  }
-  try {
-    const parsed = new URL(url.trim());
-    return kImportableSchemes.has(parsed.protocol) ? parsed.href : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The Chromium profile directory an Arc profile marker refers to. Arc writes
- * `{ default: {} }` for its main profile and
- * `{ custom: { _0: { directoryBasename } } }` for the others.
- *
- * @param {object} marker
- * @returns {string}
- */
-function arcProfileId(marker) {
-  const directory = marker?.custom?._0?.directoryBasename;
-  return typeof directory === "string" && directory
-    ? directory
-    : kArcDefaultProfile;
-}
-
-function arcSpaceTitle(space, index) {
-  if (typeof space.title === "string" && space.title.trim()) {
-    return space.title.trim();
-  }
-  return space.id === kArcDefaultSpaceId ? "Personal" : `Space ${index + 1}`;
-}
 
 function arcSpaceIcon(space) {
   const iconType = space.customInfo?.iconType;
@@ -258,7 +197,7 @@ function spaceThemeFromArc({ colors, intensity, noise, overlay }) {
  * Helpers shared by the browser migrators to turn other browsers' sidebars
  * and bookmark trees into Zen spaces, folders, pinned tabs and essentials.
  */
-class ZenMigrationUtilsClass {
+class ZenMigrationUtilsClass extends ArcMigrationUtilsClass {
   /**
    * Number of spaces created by the last Arc import, shown by the wizard.
    *
@@ -282,134 +221,27 @@ class ZenMigrationUtilsClass {
     );
   }
 
-  /**
-   * Converts Arc's StorableSidebar.json into an import plan. `containers` is
-   * a key/value list: the `global` entry is the main sidebar, and each
-   * `littleBrowser` entry is the sidebar of a Little Arc window, which only
-   * holds an untitled space with unpinned tabs and is skipped.
-   *
-   * @param {object} sidebar The parsed JSON file.
-   * @returns {{favorites: object[], spaces: object[]}}
-   *   `favorites` holds Arc's top apps (Zen essentials) and each space its
-   *   title, optional emoji icon, theme colors and pinned items tree. Tabs
-   *   renamed in Arc are flagged with `renamed`.
-   */
-  parseArcSidebar(sidebar) {
-    const plan = { favorites: [], spaces: [] };
-    const containers = sidebar?.sidebar?.containers;
-    if (!Array.isArray(containers)) {
-      return plan;
+  parseArcTab(item, url) {
+    const tab = super.parseArcTab(item, url);
+    if (item.title && item.title !== item.data.tab.savedTitle) {
+      tab.renamed = true;
     }
-    for (const [kind, container] of pairs(containers)) {
-      if (
-        !kind?.global ||
-        !container ||
-        typeof container !== "object" ||
-        !Array.isArray(container.items)
-      ) {
-        continue;
-      }
-      const items = new Map();
-      for (const [, item] of pairs(container.items)) {
-        if (item && typeof item === "object" && typeof item.id === "string") {
-          items.set(item.id, item);
-        }
-      }
-      const childrenOf = parentId => {
-        const parent = items.get(parentId);
-        let children = parent?.childrenIds
-          ?.map(id => items.get(id))
-          .filter(Boolean);
-        if (!children?.length) {
-          children = [...items.values()].filter(
-            item => item.parentID === parentId
-          );
-        }
-        return children;
-      };
-      const convert = (parentId, depth) => {
-        const result = [];
-        if (depth > kMaxTreeDepth) {
-          return result;
-        }
-        for (const item of childrenOf(parentId)) {
-          const data = item.data ?? {};
-          if (data.tab) {
-            const url = normalizeUrl(data.tab.savedURL);
-            if (url) {
-              const entry = {
-                type: "tab",
-                url,
-                title: item.title || data.tab.savedTitle || "",
-              };
-              if (item.title && item.title !== data.tab.savedTitle) {
-                entry.renamed = true;
-              }
-              result.push(entry);
-            }
-          } else if (data.list) {
-            const folderItems = convert(item.id, depth + 1);
-            if (folderItems.length) {
-              result.push({
-                type: "folder",
-                title: item.title || "",
-                items: folderItems,
-              });
-            }
-          } else if (data.splitView) {
-            result.push(...convert(item.id, depth + 1));
-          }
-        }
-        return result;
-      };
-      for (const [marker, containerId] of pairs(
-        container.topAppsContainerIDs
-      )) {
-        if (typeof containerId === "string") {
-          const profile = arcProfileId(marker);
-          for (const favorite of this.#flattenTabs(convert(containerId, 0))) {
-            plan.favorites.push({ ...favorite, profile });
-          }
-        }
-      }
-      for (const [, space] of pairs(container.spaces)) {
-        if (!space || typeof space !== "object") {
-          continue;
-        }
-        const pinnedId = pairs(space.containerIDs).find(
-          // eslint-disable-next-line no-shadow
-          ([kind]) => kind === "pinned"
-        )?.[1];
-        plan.spaces.push({
-          id: space.id,
-          profile: arcProfileId(space.profile),
-          title: arcSpaceTitle(space, plan.spaces.length),
-          icon: arcSpaceIcon(space),
-          theme: arcSpaceTheme(space),
-          items: typeof pinnedId === "string" ? convert(pinnedId, 0) : [],
-        });
-      }
-    }
-    return plan;
+    return tab;
   }
 
-  /**
-   * The part of an import plan that belongs to one Arc profile.
-   *
-   * @param {{favorites: object[], spaces: object[]}} plan
-   * @param {string} [profileId] A Chromium profile directory name. Without
-   *   one the whole plan is returned.
-   */
-  filterArcPlan(plan, profileId) {
-    if (!profileId) {
-      return plan;
-    }
-    const ofProfile = entry =>
-      (entry.profile ?? kArcDefaultProfile) === profileId;
+  async parseArcSpace(space, items, options) {
     return {
-      favorites: plan.favorites.filter(ofProfile),
-      spaces: plan.spaces.filter(ofProfile),
+      ...(await super.parseArcSpace(space, items, options)),
+      icon: arcSpaceIcon(space),
+      theme: arcSpaceTheme(space),
     };
+  }
+
+  async parseArcSpaceTitle(space, number) {
+    if (space.id === kArcDefaultSpaceId && !space.title) {
+      return "Personal";
+    }
+    return super.parseArcSpaceTitle(space, number);
   }
 
   /**
@@ -558,7 +390,7 @@ class ZenMigrationUtilsClass {
         child.type === undefined ||
         child.type === lazy.PlacesUtils.bookmarks.TYPE_BOOKMARK
       ) {
-        const url = normalizeUrl(child.url);
+        const url = this.normalizeArcUrl(child.url);
         if (url) {
           result.push({ type: "tab", url, title: child.title || "" });
         }
@@ -588,12 +420,6 @@ class ZenMigrationUtilsClass {
     const uuid = workspaceId ?? win.gZenWorkspaces.activeWorkspace;
     const budget = maxTabs > 0 ? { remaining: maxTabs } : null;
     this.#applyItems(win, items, uuid, null, 0, { budget });
-  }
-
-  #flattenTabs(items) {
-    return items.flatMap(item =>
-      item.type === "folder" ? this.#flattenTabs(item.items) : [item]
-    );
   }
 
   // Finds or creates the Zen space an Arc space maps to and resolves to its

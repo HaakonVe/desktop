@@ -8,7 +8,7 @@ const { ArcProfileMigrator } = ChromeUtils.importESModule(
 );
 
 add_task(async function test_parse_arc_sidebar() {
-  const plan = ZenMigrationUtils.parseArcSidebar(buildArcSidebar());
+  const plan = await ZenMigrationUtils.parseArcSidebar(buildArcSidebar());
 
   Assert.deepEqual(
     plan.favorites,
@@ -69,7 +69,7 @@ add_task(async function test_parse_arc_sidebar() {
     "Pinned items keep their order, split views are flattened and internal pages are skipped"
   );
 
-  Assert.equal(second.title, "Space 2", "Untitled spaces get a name");
+  Assert.equal(second.title, "Space 1", "Untitled spaces get a name");
   Assert.equal(second.icon, undefined, "Spaces without an emoji get no icon");
   Assert.deepEqual(
     second.theme.colors,
@@ -84,7 +84,7 @@ add_task(async function test_parse_arc_sidebar() {
 });
 
 add_task(async function test_filter_arc_plan() {
-  const plan = ZenMigrationUtils.parseArcSidebar(buildArcSidebar());
+  const plan = await ZenMigrationUtils.parseArcSidebar(buildArcSidebar());
   Assert.strictEqual(
     ZenMigrationUtils.filterArcPlan(plan),
     plan,
@@ -122,7 +122,7 @@ add_task(async function test_parse_arc_sidebar_little_arc_windows() {
     globalKind,
     main,
   ];
-  const plan = ZenMigrationUtils.parseArcSidebar(sidebar);
+  const plan = await ZenMigrationUtils.parseArcSidebar(sidebar);
   Assert.deepEqual(
     plan.spaces.map(space => space.id),
     ["s1", "s2"],
@@ -136,7 +136,7 @@ add_task(async function test_parse_arc_sidebar_little_arc_windows() {
 
   sidebar.sidebar.containers = [littleKind, little];
   Assert.deepEqual(
-    ZenMigrationUtils.parseArcSidebar(sidebar),
+    await ZenMigrationUtils.parseArcSidebar(sidebar),
     { favorites: [], spaces: [] },
     "A file with only Little Arc windows has nothing to import"
   );
@@ -153,7 +153,9 @@ add_task(async function test_parse_arc_single_color_theme() {
       },
     },
   };
-  const [first] = ZenMigrationUtils.parseArcSidebar(sidebar).spaces;
+  const {
+    spaces: [first],
+  } = await ZenMigrationUtils.parseArcSidebar(sidebar);
   Assert.deepEqual(
     first.theme,
     { colors: [[51, 102, 153]], intensity: 0.3, noise: 0, overlay: null },
@@ -161,10 +163,31 @@ add_task(async function test_parse_arc_single_color_theme() {
   );
 });
 
+add_task(async function test_parse_arc_renamed_tab() {
+  const sidebar = buildArcSidebar();
+  const tab = sidebar.sidebar.containers[1].items.find(
+    item => item.id === "tab-1"
+  );
+  tab.title = "My example";
+  const {
+    spaces: [first],
+  } = await ZenMigrationUtils.parseArcSidebar(sidebar);
+  Assert.deepEqual(
+    first.items[0],
+    {
+      type: "tab",
+      url: "https://example.com/",
+      title: "My example",
+      renamed: true,
+    },
+    "A tab renamed in Arc is flagged, so it keeps its name"
+  );
+});
+
 add_task(async function test_parse_arc_sidebar_garbage() {
   for (const input of [null, {}, { sidebar: { containers: "nope" } }]) {
     Assert.deepEqual(
-      ZenMigrationUtils.parseArcSidebar(input),
+      await ZenMigrationUtils.parseArcSidebar(input),
       { favorites: [], spaces: [] },
       "Unexpected input gives an empty plan"
     );
@@ -176,7 +199,7 @@ add_task(async function test_apply_arc_sidebar() {
     set: [["zen.view.show-newtab-button-top", true]],
   });
   const original = snapshotActiveWorkspace();
-  const plan = ZenMigrationUtils.parseArcSidebar(buildArcSidebar());
+  const plan = await ZenMigrationUtils.parseArcSidebar(buildArcSidebar());
   plan.spaces[1].items.push(
     { type: "folder", title: "Reading", items: [] },
     { type: "tab", url: "https://example.com/7", title: "Seven" }
@@ -213,7 +236,7 @@ add_task(async function test_apply_arc_sidebar() {
   Assert.equal(first.theme.texture, 0.5, "Arc's noise sets the texture");
   Assert.equal(first.theme.textureType, "grain", "Arc's grain style is kept");
   const second = workspaces.find(w => w.uuid !== original.uuid);
-  Assert.equal(second.name, "Space 2", "The second space was created");
+  Assert.equal(second.name, "Space 1", "The second space was created");
 
   const essentials = gBrowser.tabs.filter(tab =>
     tab.hasAttribute("zen-essential")
@@ -284,7 +307,7 @@ add_task(async function test_apply_arc_sidebar_keeps_used_space() {
   gBrowser.pinTab(existing);
   await gBrowser.TabStateFlusher.flush(existing.linkedBrowser);
 
-  const plan = ZenMigrationUtils.parseArcSidebar(buildArcSidebar());
+  const plan = await ZenMigrationUtils.parseArcSidebar(buildArcSidebar());
   await ZenMigrationUtils.applyArcSidebar(plan, window);
 
   Assert.equal(
@@ -375,7 +398,7 @@ add_task(async function test_arc_migrator_resource() {
   const workspaces = gZenWorkspaces.getWorkspaces();
   Assert.equal(workspaces.length, 2, "The custom profile got its own space");
   const work = workspaces.find(workspace => workspace.uuid !== original.uuid);
-  Assert.equal(work.name, "Space 2", "with the Arc space's name");
+  Assert.equal(work.name, "Space 1", "with the Arc space's name");
   Assert.greater(work.containerTabId, 0, "and a container");
   Assert.equal(
     ContextualIdentityService.getUserContextLabel(work.containerTabId),
