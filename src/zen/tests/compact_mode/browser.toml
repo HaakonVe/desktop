@@ -8,6 +8,8 @@
 
 ["browser_compact_mode_layout_event.js"]
 
+["browser_compact_mode_notification_anchor.js"]
+
 ["browser_compact_mode_width.js"]
 
 ["browser_issue_15814.js"]
