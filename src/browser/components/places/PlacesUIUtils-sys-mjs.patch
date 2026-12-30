@@ -1,8 +1,8 @@
 diff --git a/browser/components/places/PlacesUIUtils.sys.mjs b/browser/components/places/PlacesUIUtils.sys.mjs
-index 7c11a2004c87aa6f0c61cf05ca522c7471c7be71..0f92f9925221cadbd258402f1b6a86a71fdb42e9 100644
+index 1a6d1c10521d29fbd99285a03eab04cd9d9af79b..3ca58ec89b158120e0da62550129c3ceb470c68c 100644
 --- a/browser/components/places/PlacesUIUtils.sys.mjs
 +++ b/browser/components/places/PlacesUIUtils.sys.mjs
-@@ -61,6 +61,7 @@ class BookmarkState {
+@@ -62,6 +62,7 @@ class BookmarkState {
      info,
      tags = "",
      keyword = "",
@@ -10,7 +10,7 @@ index 7c11a2004c87aa6f0c61cf05ca522c7471c7be71..0f92f9925221cadbd258402f1b6a86a7
      isFolder = false,
      children = [],
      autosave = false,
-@@ -85,12 +86,18 @@ class BookmarkState {
+@@ -86,12 +87,18 @@ class BookmarkState {
        keyword,
        parentGuid: info.parentGuid,
        index,
@@ -29,7 +29,7 @@ index 7c11a2004c87aa6f0c61cf05ca522c7471c7be71..0f92f9925221cadbd258402f1b6a86a7
    /**
     * Save edited title for the bookmark
     *
-@@ -184,6 +191,14 @@ class BookmarkState {
+@@ -185,6 +192,14 @@ class BookmarkState {
        "BookmarkState::createBookmark"
      );
      this._guid = results?.[0];
@@ -44,7 +44,7 @@ index 7c11a2004c87aa6f0c61cf05ca522c7471c7be71..0f92f9925221cadbd258402f1b6a86a7
      return this._guid;
    }
  
-@@ -217,6 +232,14 @@ class BookmarkState {
+@@ -218,6 +233,14 @@ class BookmarkState {
        "BookmarkState::save::createFolder"
      );
      this._guid = results[0];
@@ -59,7 +59,7 @@ index 7c11a2004c87aa6f0c61cf05ca522c7471c7be71..0f92f9925221cadbd258402f1b6a86a7
      return this._guid;
    }
  
-@@ -303,11 +326,97 @@ class BookmarkState {
+@@ -304,11 +327,76 @@ class BookmarkState {
        await lazy.PlacesTransactions.batch(transactions, "BookmarkState::save");
      }
  
@@ -98,11 +98,6 @@ index 7c11a2004c87aa6f0c61cf05ca522c7471c7be71..0f92f9925221cadbd258402f1b6a86a7
 +          WHERE bookmark_guid = :bookmark_guid
 +          AND workspace_uuid IN (${placeholders})
 +        `, [bookmarkGuid, ...workspacesToRemove]);
-+
-+          // Record removals
-+          for (const workspace of workspacesToRemove) {
-+            await this._recordChange(db, bookmarkGuid, workspace, 'removed');
-+          }
 +        }
 +
 +        // Add only new associations
@@ -118,32 +113,16 @@ index 7c11a2004c87aa6f0c61cf05ca522c7471c7be71..0f92f9925221cadbd258402f1b6a86a7
 +            workspace_uuid: workspaceUuid,
 +            now
 +          });
++        }
 +
-+          await this._recordChange(db, bookmarkGuid, workspaceUuid, 'added');
++        if (workspacesToRemove.length || workspacesToAdd.length) {
++          await this._updateLastChangeTimestamp(db);
 +        }
 +      });
 +    });
 +
 +    const changes = { bookmarkGuid, workspaces };
 +    Services.obs.notifyObservers(null, "workspace-bookmarks-updated", JSON.stringify(changes));
-+  }
-+
-+  async _recordChange(db, bookmarkGuid, workspaceUuid, changeType) {
-+    const now = Date.now();
-+    await db.execute(`
-+      INSERT OR REPLACE INTO zen_bookmarks_workspaces_changes (
-+        bookmark_guid, workspace_uuid, change_type, timestamp
-+      ) VALUES (
-+        :bookmark_guid, :workspace_uuid, :change_type, :timestamp
-+      )
-+    `, {
-+      bookmark_guid: bookmarkGuid,
-+      workspace_uuid: workspaceUuid,
-+      change_type: changeType,
-+      timestamp: Math.floor(now / 1000)
-+    });
-+
-+    await this._updateLastChangeTimestamp(db);
 +  }
 +
 +  async _updateLastChangeTimestamp(db) {

@@ -12,6 +12,7 @@ const OLD_CONSTRAINTS = {
   "before 1.18": `UNIQUE(bookmark_guid, workspace_uuid),
     FOREIGN KEY(workspace_uuid) REFERENCES zen_workspaces(uuid) ON DELETE CASCADE`,
   "1.18 and later": "UNIQUE(bookmark_guid)",
+  "1.23.2 and later": "UNIQUE(bookmark_guid, workspace_uuid)",
 };
 
 const TABLES = [
@@ -110,6 +111,42 @@ add_task(async function test_save_bookmark_in_two_spaces() {
   );
 });
 
+add_task(async function test_saving_updates_the_last_change() {
+  const bookmark = await PlacesUtils.bookmarks.insert({
+    parentGuid: PlacesUtils.bookmarks.unfiledGuid,
+    title: "Bookmark with a changed space",
+    url: "https://example.com/changed",
+  });
+  registerCleanupFunction(() => PlacesUtils.bookmarks.remove(bookmark));
+  const state = new PlacesUIUtils.BookmarkState({
+    info: {
+      itemGuid: bookmark.guid,
+      parentGuid: bookmark.parentGuid,
+      title: bookmark.title,
+      uri: Services.io.newURI(bookmark.url.href),
+    },
+  });
+
+  for (const spaceIds of [[gZenWorkspaces.activeWorkspace], []]) {
+    const before = Date.now();
+    await state.updateBookmarkWorkspaces(bookmark.guid, spaceIds);
+    Assert.greaterOrEqual(
+      await ZenWorkspaceBookmarksStorage.getLastChangeTimestamp(),
+      before,
+      `Saving ${spaceIds.length} spaces updates the last change`
+    );
+  }
+
+  const lastChange =
+    await ZenWorkspaceBookmarksStorage.getLastChangeTimestamp();
+  await state.updateBookmarkWorkspaces(bookmark.guid, []);
+  is(
+    await ZenWorkspaceBookmarksStorage.getLastChangeTimestamp(),
+    lastChange,
+    "Saving without a change keeps the last change"
+  );
+});
+
 add_task(async function test_migrate_old_tables() {
   for (const [version, constraints] of Object.entries(OLD_CONSTRAINTS)) {
     info(`Migrating tables created by Zen ${version}`);
@@ -136,35 +173,36 @@ add_task(async function test_migrate_old_tables() {
       await db.execute("PRAGMA foreign_keys = ON");
       await migrate(db);
 
-      for (const { name, values } of TABLES) {
-        await db.execute(
-          `INSERT INTO ${name} VALUES (43, 'bookmark-one', 'space-two', ?, ?)`,
-          values
-        );
-        const rows = await db.execute(`SELECT * FROM ${name} ORDER BY id`);
-        Assert.deepEqual(
-          rows.map(row => [0, 1, 2, 3, 4].map(i => row.getResultByIndex(i))),
-          [
-            [41, "bookmark-one", "space-one", ...values],
-            [43, "bookmark-one", "space-two", ...values],
-          ],
-          `${name} keeps rows for existing bookmarks and accepts a second space`
-        );
-      }
+      const [{ name, values }, unusedTable] = TABLES;
+      await db.execute(
+        `INSERT INTO ${name} VALUES (43, 'bookmark-one', 'space-two', ?, ?)`,
+        values
+      );
+      const rows = await db.execute(`SELECT * FROM ${name} ORDER BY id`);
+      Assert.deepEqual(
+        rows.map(row => [0, 1, 2, 3, 4].map(i => row.getResultByIndex(i))),
+        [
+          [41, "bookmark-one", "space-one", ...values],
+          [43, "bookmark-one", "space-two", ...values],
+        ],
+        `${name} keeps rows for existing bookmarks and accepts a second space`
+      );
+      ok(
+        !(await db.tableExists(unusedTable.name)),
+        `${unusedTable.name} is removed`
+      );
     });
   }
 });
 
-add_task(async function test_recreate_tables_after_places_recovery() {
+add_task(async function test_recreate_table_after_places_recovery() {
   await withTestDatabase(async db => {
-    // Recovering a corrupt database keeps moz_meta but drops our tables.
+    // Recovering a corrupt database keeps moz_meta but drops our table.
     await db.execute(`
       INSERT INTO moz_meta (key, value)
-      VALUES ('zen_bookmarks_workspaces_schema_version', 1)
+      VALUES ('zen_bookmarks_workspaces_schema_version', 2)
     `);
     await migrate(db);
-    for (const { name } of TABLES) {
-      ok(await db.tableExists(name), `${name} is recreated`);
-    }
+    ok(await db.tableExists(TABLES[0].name), "The table is recreated");
   });
 });
