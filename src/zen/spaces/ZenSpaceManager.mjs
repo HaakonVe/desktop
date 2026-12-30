@@ -3588,6 +3588,21 @@ class nsZenWorkspaces {
   }
 
   /**
+   * How many tabs of this window would be closed with it, in every space and
+   * folder. Unloaded tabs are left out.
+   *
+   * @returns {number}
+   */
+  get loadedTabCount() {
+    return this.allStoredTabs.filter(
+      tab =>
+        tab.isOpen &&
+        !tab.hasAttribute("pending") &&
+        !tab.hasAttribute("zen-empty-tab")
+    ).length;
+  }
+
+  /**
    * @param {Element[]} containers - Tab sections whose children are tabs or
    *   tab groups
    * @returns {MozTabbrowserTab[]} Their tabs, each followed by its glance
