@@ -880,7 +880,8 @@ class nsZenWorkspaces {
       workspace.containerTabId ??= 0;
     }
     this.activeWorkspace =
-      aWinData.activeZenSpace || this._workspaceCache[0].uuid;
+      this.getWorkspaceFromId(aWinData.activeZenSpace)?.uuid ||
+      this._workspaceCache[0].uuid;
     if (aWinData.selected) {
       this._sessionSelected = aWinData.selected;
     }

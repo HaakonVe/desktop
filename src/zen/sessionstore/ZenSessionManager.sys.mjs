@@ -578,6 +578,22 @@ export class nsZenSessionManager {
   }
 
   /**
+   * Gives a closed window that is reopened the current data of the others.
+   *
+   * @param {object} aWinData - The closed window's data, edited in place.
+   * @returns {boolean} Whether the window shares its data with other windows.
+   */
+  onReopeningClosedWindow(aWinData) {
+    if (!lazy.gWindowSyncEnabled || !this.#isWindowSaveable(aWinData)) {
+      return false;
+    }
+    const { windows } = lazy.SessionStore.getCurrentState(true);
+    this.saveState({ windows: windows.filter(win => !win.isPrivate) }, true);
+    this.#restoreWindowData(aWinData);
+    return true;
+  }
+
+  /**
    * Filters out all unpinned tabs and groups from the given window data object.
    *
    * @param {object} aWindow - The window data object to filter.
@@ -988,7 +1004,7 @@ export class nsZenSessionManager {
 
     SessionStoreInternal._deferredInitialState = newState;
     SessionStoreInternal.initializeWindow(aWindow, newState);
-    this.#refreshRestoredTabsState(aWindow, SessionStoreInternal).catch(e =>
+    this.refreshRestoredTabsState(aWindow, SessionStoreInternal).catch(e =>
       console.error("ZenSessionManager: Failed to refresh restored tabs", e)
     );
   }
@@ -1005,7 +1021,7 @@ export class nsZenSessionManager {
    * @param {object} SessionStoreInternal
    *        The SessionStore module instance.
    */
-  async #refreshRestoredTabsState(aWindow, SessionStoreInternal) {
+  async refreshRestoredTabsState(aWindow, SessionStoreInternal) {
     // Wait until the tabs have actually been created in the new window.
     await aWindow.gZenWorkspaces.promiseInitialized;
     if (aWindow.closed) {
