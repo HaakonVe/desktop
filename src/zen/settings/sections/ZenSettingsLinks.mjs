@@ -138,6 +138,6 @@ export class ZenSettingsLinks {
       return;
     }
     win.focus();
-    lazy.gZenSpaceRoutingManager.openSpaceRoutingSettings(win);
+    win.document.getElementById("cmd_zenOpenSpaceRoutingSettings").doCommand();
   }
 }

@@ -642,19 +642,6 @@ class nsZenSpaceRoutingManager {
   }
 
   /**
-   * Shows the routes, which live in the library.
-   *
-   * @param {Window} parentWindow - The window to show them in
-   */
-  openSpaceRoutingSettings(parentWindow) {
-    const { ZenLibrary } = parentWindow.ChromeUtils.importESModule(
-      "moz-src:///zen/library/ZenLibrary.mjs",
-      { global: "current" }
-    );
-    ZenLibrary.toggle("space-routing");
-  }
-
-  /**
    * @returns {object} Returns a new empty Space Routing route
    */
   getEmptyRoute() {

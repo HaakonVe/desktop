@@ -63,7 +63,7 @@
     cmd_zenToggleSpaceLock: () => gZenWorkspaces.toggleSpaceLock(),
     cmd_zenLockSpacesNow: () => gZenWorkspaces.lockSpacesNow(),
     cmd_zenOpenSpaceRoutingSettings: () =>
-      gZenSpaceRoutingManager.openSpaceRoutingSettings(window),
+      lazy.ZenLibrary.toggle("space-routing"),
 
     // Split view
     cmd_zenSplitViewGrid: () => gZenViewSplitter.toggleShortcut("grid"),
