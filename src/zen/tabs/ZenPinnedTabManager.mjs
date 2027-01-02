@@ -151,17 +151,24 @@ class nsZenPinnedTabManager extends nsZenDOMOperatedFeature {
 
   _onTabResetPinButton(event, tab) {
     event.stopPropagation();
-    if (event.getModifierState("Accel")) {
-      let newTab = gBrowser.duplicateTab(tab, true);
-      newTab.addEventListener(
-        "SSTabRestored",
-        () => {
-          this.#resetTabToStoredState(tab);
-        },
-        { once: true }
-      );
-    } else {
-      this.#resetTabToStoredState(tab);
+    const duplicate = event.getModifierState("Accel");
+    const tabs = tab.multiselected
+      ? gBrowser.selectedTabs.filter(
+          t => t == tab || t.getAttribute("zen-pinned-changed") == "true"
+        )
+      : [tab];
+    for (const tabToReset of tabs) {
+      if (duplicate) {
+        gBrowser
+          .duplicateTab(tabToReset, true)
+          .addEventListener(
+            "SSTabRestored",
+            () => this.#resetTabToStoredState(tabToReset),
+            { once: true }
+          );
+      } else {
+        this.#resetTabToStoredState(tabToReset);
+      }
     }
     gBrowser.selectedTab = tab;
   }

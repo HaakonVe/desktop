@@ -17,8 +17,9 @@ export function isWebUrl(url) {
 export function parseEvents(payload) {
   const items = [];
   for (const event of payload?.items || []) {
-    const response = event.attendees?.find(attendee => attendee.self)
-      ?.responseStatus;
+    const response = event.attendees?.find(
+      attendee => attendee.self
+    )?.responseStatus;
     if (
       event.status === "cancelled" ||
       response === "declined" ||
